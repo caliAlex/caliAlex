@@ -9,6 +9,7 @@ this.
 from __future__ import annotations
 
 import html
+import unicodedata
 import json
 import re
 from dataclasses import dataclass, field
@@ -101,6 +102,44 @@ def parse_sender(raw: str | None) -> tuple[str, str, bool]:
     return re.sub(r"\s+", " ", name), addr, True
 
 
+# Look-alike letters spammers use so filters can't read their name/subject:
+# small capitals (Mᴏɴᴇʏ), Cyrillic/Greek letters that look Latin (Pаypal with a Cyrillic 'а').
+_LOOKALIKE_MAP = str.maketrans({
+    "ᴀ": "a", "ʙ": "b", "ᴄ": "c", "ᴅ": "d", "ᴇ": "e", "ꜰ": "f", "ɢ": "g", "ʜ": "h", "ɪ": "i", "ᴊ": "j",
+    "ᴋ": "k", "ʟ": "l", "ᴍ": "m", "ɴ": "n", "ᴏ": "o", "ᴘ": "p", "ǫ": "q", "ʀ": "r", "ꜱ": "s", "ᴛ": "t",
+    "ᴜ": "u", "ᴠ": "v", "ᴡ": "w", "ʏ": "y", "ᴢ": "z",
+    "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x", "і": "i", "ј": "j", "ѕ": "s",
+    "А": "A", "В": "B", "Е": "E", "К": "K", "М": "M", "Н": "H", "О": "O", "Р": "P", "С": "C", "Т": "T",
+    "Х": "X", "У": "Y", "І": "I", "Ј": "J", "Ѕ": "S",
+    "α": "a", "ο": "o", "ν": "v", "ρ": "p", "τ": "t", "ι": "i", "κ": "k",
+    "Α": "A", "Β": "B", "Ε": "E", "Η": "H", "Ι": "I", "Κ": "K", "Μ": "M", "Ν": "N", "Ο": "O", "Ρ": "P",
+    "Τ": "T", "Χ": "X", "Υ": "Y", "Ζ": "Z",
+})
+
+
+def to_plain(text: str) -> str:
+    """Turn fancy look-alike letters (𝐛𝐨𝐥𝐝, ｆｕｌｌｗｉｄｔｈ, ⓒⓘⓡⓒⓛⓔⓓ, sᴍᴀʟʟ ᴄᴀᴘs, Cyrillic look-alikes)
+    into plain letters so the rules can read them. Accented letters (é, ñ) are kept."""
+    out = []
+    for ch in text:
+        mapped = ch.translate(_LOOKALIKE_MAP)
+        if mapped == ch and ord(ch) > 127:
+            norm = unicodedata.normalize("NFKC", ch)
+            if norm.isascii() and norm.isalpha():
+                mapped = norm
+        out.append(mapped)
+    return "".join(out)
+
+
+def has_fancy_letters(text: str) -> bool:
+    """True if text uses look-alike letters a normal sender would never use."""
+    for word in text.split():
+        plain = to_plain(word)
+        if plain != word and plain.isascii():
+            return True
+    return False
+
+
 def load_rules(path: Path = RULES_PATH) -> dict:
     with open(path, encoding="utf-8") as fh:
         return json.load(fh)
@@ -144,7 +183,7 @@ def body_text(msg: Message, limit: int = 20000) -> str:
         chunks.append(text)
         if sum(map(len, chunks)) > limit:
             break
-    text = _URL_RE.sub(" ", " ".join(chunks))
+    text = to_plain(_URL_RE.sub(" ", " ".join(chunks)))
     return re.sub(r"\s+", " ", text)[:limit]
 
 
@@ -165,6 +204,10 @@ class Verdict:
 def classify(msg: Message, rules: dict) -> Verdict:
     v = Verdict()
     name, raw_addr, malformed_from = parse_sender(msg.get("From"))
+    raw_subject = decode(msg.get("Subject"))
+    fancy_letters = has_fancy_letters(name) or has_fancy_letters(raw_subject)
+    name = to_plain(name)
+    subject_plain = to_plain(raw_subject)
     addr = raw_addr.lower()
     local, _, domain = addr.partition("@")
     reg = registered_domain(domain) if domain else ""
@@ -261,13 +304,17 @@ def classify(msg: Message, rules: dict) -> Verdict:
     ):
         v.add(3, "random-looking domain name")
 
+    # 3m. Fancy look-alike letters in the sender name or subject (Mᴏɴᴇʏ Sᴏʟᴜᴛɪᴏɴꜱ, 𝐅𝐑𝐄𝐄).
+    if fancy_letters:
+        v.add(5, "look-alike letters used to hide the sender name/subject from filters")
+
     # 3j. Broken sender line: real mail systems never produce one.
     if malformed_from:
         v.add(4, "broken/malformed sender line")
 
     # 3k. Random tag tacked onto the subject to dodge filters ("...BORROW? ckhpd").
-    subj_words = re.findall(r"[A-Za-z]+", decode(msg.get("Subject")))
-    if subj_words and subj_words[-1].islower() and looks_gibberish(subj_words[-1]) and not decode(msg.get("Subject")).rstrip().endswith("."):
+    subj_words = re.findall(r"[A-Za-z]+", subject_plain)
+    if subj_words and subj_words[-1].islower() and looks_gibberish(subj_words[-1]) and not subject_plain.rstrip().endswith("."):
         v.add(3, "random tag at the end of the subject")
 
     # 3l. SHOUTING one-word sender name that isn't the sending domain ("USALOANSTODAY").
@@ -328,7 +375,7 @@ def classify(msg: Message, rules: dict) -> Verdict:
         v.add(1, "display name ends with punctuation")
 
     #     Subject padded with extra spaces ("50%  Off  Today  Only").
-    subject = decode(msg.get("Subject"))
+    subject = subject_plain
     if re.search(r"\S(?: {2,}|[\u00a0\u2000-\u200b\u3000]+)\S", subject):
         v.add(2, "subject padded with odd spacing")
 

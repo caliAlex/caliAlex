@@ -127,6 +127,12 @@ SCREENSHOT_SPAM_8 = [
        "A simple and fast online form to submit a request. How Much Do You Want To Borrow? $100 - $1000"),
 ]
 
+# Round 9: sender name and subject written in small-capital look-alike letters.
+SCREENSHOT_SPAM_9 = [
+    mk('"M\u1d0f\u0274\u1d07\u028f S\u1d0f\u029f\u1d1c\u1d1b\u026a\u1d0f\u0274\ua731" <vacancy.staffing@care.memphislinseed.co.uk>',
+       "C\u029c\u1d07\u1d04\u1d0b \u028f\u1d0f\u1d1c\u0280 \u1d0f\u1d18\u1d1b\u026a\u1d0f\u0274\ua731", "<img src='x'>"),
+]
+
 LEGIT = [
     mk('"Mom" <mom.smith@aol.com>', "Dinner Sunday?", "Are you coming over Sunday?"),
     mk('"Chase Miller" <chase.miller@gmail.com>', "Game night", "Bring the controller."),
@@ -150,6 +156,8 @@ LEGIT = [
     mk('"Target" <Target@em.target.com>', "Weekend deals", "Shop deals."),
     mk('"Costco Wholesale" <costco@digital.costco.com>', "Member savings", "This week's savings."),
     mk('"Ticketmaster" <customer_support@email.ticketmaster.com>', "Your tickets", "Order confirmed."),
+    mk('"Jos\u00e9 Pe\u00f1a" <jose.pena@gmail.com>', "Caf\u00e9 ma\u00f1ana?", "Nos vemos a las 10."),
+    mk('"Zo\u00eb M\u00fcller" <zoe@web.de>', "\u00dcber das Treffen", "Bis bald."),
 ]
 
 
@@ -167,7 +175,7 @@ class ScreenshotSpam(unittest.TestCase):
 
     def test_round2_caught_without_blocklist(self):
         rules = dict(RULES, blocklist_domains=[], blocklist_domain_contains=[])
-        for msg in SCREENSHOT_SPAM_2 + SCREENSHOT_SPAM_3 + SCREENSHOT_SPAM_4 + SCREENSHOT_SPAM_5 + SCREENSHOT_SPAM_6 + SCREENSHOT_SPAM_7 + SCREENSHOT_SPAM_8:
+        for msg in SCREENSHOT_SPAM_2 + SCREENSHOT_SPAM_3 + SCREENSHOT_SPAM_4 + SCREENSHOT_SPAM_5 + SCREENSHOT_SPAM_6 + SCREENSHOT_SPAM_7 + SCREENSHOT_SPAM_8 + SCREENSHOT_SPAM_9:
             v = classify(msg, rules)
             self.assertTrue(v.is_spam(T), f"missed {msg['From']}: {v.score} {v.reasons}")
 
