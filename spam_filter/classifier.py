@@ -124,8 +124,12 @@ def to_plain(text: str) -> str:
     for ch in text:
         mapped = ch.translate(_LOOKALIKE_MAP)
         if mapped == ch and ord(ch) > 127:
+            # Only real letters (or circled letters) count: not symbols like ™/℠
+            # or typographic ligatures like ﬁ, which real companies use.
+            is_letter = unicodedata.category(ch).startswith("L") or 0x24B6 <= ord(ch) <= 0x24E9
+            is_ligature = 0xFB00 <= ord(ch) <= 0xFB06
             norm = unicodedata.normalize("NFKC", ch)
-            if norm.isascii() and norm.isalpha():
+            if is_letter and not is_ligature and norm.isascii() and norm.isalpha() and len(norm) == 1:
                 mapped = norm
         out.append(mapped)
     return "".join(out)

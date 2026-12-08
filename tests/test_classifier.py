@@ -158,6 +158,9 @@ LEGIT = [
     mk('"Ticketmaster" <customer_support@email.ticketmaster.com>', "Your tickets", "Order confirmed."),
     mk('"Jos\u00e9 Pe\u00f1a" <jose.pena@gmail.com>', "Caf\u00e9 ma\u00f1ana?", "Nos vemos a las 10."),
     mk('"Zo\u00eb M\u00fcller" <zoe@web.de>', "\u00dcber das Treffen", "Bis bald."),
+    # Trademark symbols and ligatures are normal typography, not disguised letters.
+    mk('"Best Buy" <BestBuyInfo@emailinfo.bestbuy.com>', "Your Apple AirPods\u2122 Pro order has shipped",
+       "Your \ufb01nal receipt for Kindle\u00ae Paperwhite."),
 ]
 
 
@@ -201,6 +204,13 @@ class Legit(unittest.TestCase):
         rules = dict(RULES, blocklist_domains=[], _familiar_domains={"newarkusia.com"})
         v = classify(msg, rules)
         self.assertTrue(v.is_spam(T), f"{v.score} {v.reasons}")
+
+    def test_trademark_symbol_is_not_a_lookalike(self):
+        from spam_filter.classifier import has_fancy_letters
+        self.assertFalse(has_fancy_letters("Your Amazon.com order of Apple AirPods\u2122 Pro has shipped"))
+        self.assertFalse(has_fancy_letters("\ufb01nal offer"))
+        self.assertTrue(has_fancy_letters("M\u1d0f\u0274\u1d07\u028f"))
+        self.assertTrue(has_fancy_letters("\U0001d405\U0001d411\U0001d404\U0001d404"))  # bold FREE
 
     def test_allowlist_wins(self):
         rules = dict(RULES, allowlist_domains=["lendingfuture-compass.org"])
