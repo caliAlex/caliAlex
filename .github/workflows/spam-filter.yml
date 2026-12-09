@@ -56,6 +56,12 @@ jobs:
           python-version: "3.12"
       - name: Run tests
         run: python -m unittest discover -s tests -t .
+      - name: Restore memory (emails moved / senders you rescued; fingerprints only)
+        uses: actions/cache/restore@v4
+        with:
+          path: .spam_state
+          key: spam-state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: spam-state-
       - name: Move spam to Junk
         env:
           IMAP_USER: ${{ secrets.AOL_EMAIL }}
@@ -71,6 +77,12 @@ jobs:
           CHECK_EVERY: "5"
           PYTHONUNBUFFERED: "1"  # show each check in the log as it happens
         run: python spam_filter/run.py
+      - name: Save memory
+        if: always() && hashFiles('.spam_state/state.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: .spam_state
+          key: spam-state-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Line up the next watcher (second try)
         if: always() && steps.lineup.outcome == 'failure'
         env:

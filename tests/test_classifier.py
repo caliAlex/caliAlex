@@ -127,6 +127,12 @@ SCREENSHOT_SPAM_8 = [
        "A simple and fast online form to submit a request. How Much Do You Want To Borrow? $100 - $1000"),
 ]
 
+# Round 9: sender name and subject written in small-capital look-alike letters.
+SCREENSHOT_SPAM_9 = [
+    mk('"M\u1d0f\u0274\u1d07\u028f S\u1d0f\u029f\u1d1c\u1d1b\u026a\u1d0f\u0274\ua731" <vacancy.staffing@care.memphislinseed.co.uk>',
+       "C\u029c\u1d07\u1d04\u1d0b \u028f\u1d0f\u1d1c\u0280 \u1d0f\u1d18\u1d1b\u026a\u1d0f\u0274\ua731", "<img src='x'>"),
+]
+
 LEGIT = [
     mk('"Mom" <mom.smith@aol.com>', "Dinner Sunday?", "Are you coming over Sunday?"),
     mk('"Chase Miller" <chase.miller@gmail.com>', "Game night", "Bring the controller."),
@@ -150,6 +156,11 @@ LEGIT = [
     mk('"Target" <Target@em.target.com>', "Weekend deals", "Shop deals."),
     mk('"Costco Wholesale" <costco@digital.costco.com>', "Member savings", "This week's savings."),
     mk('"Ticketmaster" <customer_support@email.ticketmaster.com>', "Your tickets", "Order confirmed."),
+    mk('"Jos\u00e9 Pe\u00f1a" <jose.pena@gmail.com>', "Caf\u00e9 ma\u00f1ana?", "Nos vemos a las 10."),
+    mk('"Zo\u00eb M\u00fcller" <zoe@web.de>', "\u00dcber das Treffen", "Bis bald."),
+    # Trademark symbols and ligatures are normal typography, not disguised letters.
+    mk('"Best Buy" <BestBuyInfo@emailinfo.bestbuy.com>', "Your Apple AirPods\u2122 Pro order has shipped",
+       "Your \ufb01nal receipt for Kindle\u00ae Paperwhite."),
 ]
 
 
@@ -167,7 +178,7 @@ class ScreenshotSpam(unittest.TestCase):
 
     def test_round2_caught_without_blocklist(self):
         rules = dict(RULES, blocklist_domains=[], blocklist_domain_contains=[])
-        for msg in SCREENSHOT_SPAM_2 + SCREENSHOT_SPAM_3 + SCREENSHOT_SPAM_4 + SCREENSHOT_SPAM_5 + SCREENSHOT_SPAM_6 + SCREENSHOT_SPAM_7 + SCREENSHOT_SPAM_8:
+        for msg in SCREENSHOT_SPAM_2 + SCREENSHOT_SPAM_3 + SCREENSHOT_SPAM_4 + SCREENSHOT_SPAM_5 + SCREENSHOT_SPAM_6 + SCREENSHOT_SPAM_7 + SCREENSHOT_SPAM_8 + SCREENSHOT_SPAM_9:
             v = classify(msg, rules)
             self.assertTrue(v.is_spam(T), f"missed {msg['From']}: {v.score} {v.reasons}")
 
@@ -193,6 +204,19 @@ class Legit(unittest.TestCase):
         rules = dict(RULES, blocklist_domains=[], _familiar_domains={"newarkusia.com"})
         v = classify(msg, rules)
         self.assertTrue(v.is_spam(T), f"{v.score} {v.reasons}")
+
+    def test_trademark_symbol_is_not_a_lookalike(self):
+        from spam_filter.classifier import has_fancy_letters
+        self.assertFalse(has_fancy_letters("Your Amazon.com order of Apple AirPods\u2122 Pro has shipped"))
+        self.assertFalse(has_fancy_letters("\ufb01nal offer"))
+        self.assertTrue(has_fancy_letters("M\u1d0f\u0274\u1d07\u028f"))
+        self.assertTrue(has_fancy_letters("\U0001d405\U0001d411\U0001d404\U0001d404"))  # bold FREE
+
+    def test_junk_folder_learning_skips_long_time_senders(self):
+        # A real store you've heard from for weeks: one stray copy in Junk must not snowball.
+        msg = mk('"Daily Deals" <deals@shop.example-store.com>', "Your weekly deals", "Deals inside.")
+        rules = dict(RULES, _learned_junk_domains={"example-store.com"}, _familiar_domains={"example-store.com"})
+        self.assertFalse(classify(msg, rules).is_spam(T))
 
     def test_allowlist_wins(self):
         rules = dict(RULES, allowlist_domains=["lendingfuture-compass.org"])

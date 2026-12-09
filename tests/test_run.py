@@ -42,10 +42,10 @@ class FakeIMAP:
         box = self.folders[self.cur]
         if cmd == "SEARCH":
             if self.cur == "INBOX" and "BEFORE" in a:  # "old" inbox mail = the legit shop
-                return "OK", [b"4"]
+                return "OK", [b"4" if b"4" in box else b""]
             return "OK", [b" ".join(box)]
         if cmd == "FETCH":
-            ids, items = a[0].split(b","), a[1]
+            ids, items = [i for i in a[0].split(b",") if i in box], a[1]
             if "SIZE" in items:
                 return "OK", [b"%d (UID %s RFC822.SIZE %d)" % (i, u, len(box[u])) for i, u in enumerate(ids)]
             out = []
@@ -57,11 +57,41 @@ class FakeIMAP:
             return "OK", []
 
 
+ORIGINAL_FOLDERS = dict(FakeIMAP.folders)
+
+
+class RescueTest(unittest.TestCase):
+    """If you drag an email back out of Junk, the filter must never move it (or that sender) again."""
+
+    def test_rescued_email_and_sender_are_left_alone(self):
+        import tempfile
+        spam = b'From: "GEIC0" <postmail@zyeagency.com>\r\nMessage-ID: <abc@zyeagency.com>\r\nSubject: Action Required\r\n\r\nYou may qualify.'
+        later = b'From: "GEIC0" <postmail@zyeagency.com>\r\nMessage-ID: <def@zyeagency.com>\r\nSubject: Action Required\r\n\r\nYou may qualify.'
+        env = {"IMAP_USER": "me@aol.com", "IMAP_PASSWORD": "abcdefghijklmnop", "DRY_RUN": "0"}
+        with tempfile.TemporaryDirectory() as tmp:
+            env["STATE_FILE"] = os.path.join(tmp, "state.json")
+            with mock.patch.object(run, "STATE_FILE", env["STATE_FILE"]):
+                FakeIMAP.folders = {"INBOX": {b"1": spam}, "Bulk": {}, "Sent": {}}
+                FakeIMAP.moved = []
+                with mock.patch.object(run.imaplib, "IMAP4_SSL", FakeIMAP), mock.patch.dict(os.environ, env):
+                    run.main()
+                self.assertEqual(FakeIMAP.moved, [b"1"])          # first time: junked
+                # You drag it back to the inbox (new UID), and the same sender writes again.
+                FakeIMAP.folders = {"INBOX": {b"5": spam, b"6": later}, "Bulk": {}, "Sent": {}}
+                FakeIMAP.moved = []
+                with mock.patch.object(run.imaplib, "IMAP4_SSL", FakeIMAP), mock.patch.dict(os.environ, env):
+                    run.main()
+                self.assertEqual(FakeIMAP.moved, [])              # rescued email and sender left alone
+        FakeIMAP.folders = dict(ORIGINAL_FOLDERS)
+
+
 class RunnerTest(unittest.TestCase):
     def test_learns_and_moves_only_spam(self):
         FakeIMAP.moved = []
-        env = {"IMAP_USER": "me@aol.com", "IMAP_PASSWORD": "abcdefghijklmnop", "DRY_RUN": "0"}
-        with mock.patch.object(run.imaplib, "IMAP4_SSL", FakeIMAP), mock.patch.dict(os.environ, env):
+        FakeIMAP.folders = dict(ORIGINAL_FOLDERS)
+        env = {"IMAP_USER": "me@aol.com", "IMAP_PASSWORD": "abcdefghijklmnop", "DRY_RUN": "0",
+               "STATE_FILE": "/nonexistent-dir-for-tests/state.json"}
+        with mock.patch.object(run, "save_state", lambda s: None), mock.patch.object(run.imaplib, "IMAP4_SSL", FakeIMAP), mock.patch.dict(os.environ, env):
             self.assertEqual(run.main(), 0)
         moved = b",".join(FakeIMAP.moved).split(b",")
         self.assertIn(b"2", moved)       # GEIC0 lookalike from a brand-new domain
