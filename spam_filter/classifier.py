@@ -279,11 +279,13 @@ def classify(msg: Message, rules: dict) -> Verdict:
         v.add(3, "affiliate marketer in display name")
 
     # 3e. Learned from your Junk folder: domains you (or AOL) already junked.
-    if reg and reg in rules.get("_learned_junk_domains", set()):
+    #     Not for senders that have been in your inbox for weeks: one stray copy in
+    #     Junk (e.g. a real Amazon email) must not snowball into junking all of them.
+    familiar = rules.get("_familiar_domains")
+    if reg and reg in rules.get("_learned_junk_domains", set()) and not (familiar and reg in familiar):
         v.add(5, f"{reg} is already in your Junk folder")
 
     # 3f. A sending domain you've never received mail from before.
-    familiar = rules.get("_familiar_domains")
     if familiar is not None and reg and reg not in familiar:
         v.add(2, "first-time sender domain")
 

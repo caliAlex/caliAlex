@@ -212,6 +212,12 @@ class Legit(unittest.TestCase):
         self.assertTrue(has_fancy_letters("M\u1d0f\u0274\u1d07\u028f"))
         self.assertTrue(has_fancy_letters("\U0001d405\U0001d411\U0001d404\U0001d404"))  # bold FREE
 
+    def test_junk_folder_learning_skips_long_time_senders(self):
+        # A real store you've heard from for weeks: one stray copy in Junk must not snowball.
+        msg = mk('"Daily Deals" <deals@shop.example-store.com>', "Your weekly deals", "Deals inside.")
+        rules = dict(RULES, _learned_junk_domains={"example-store.com"}, _familiar_domains={"example-store.com"})
+        self.assertFalse(classify(msg, rules).is_spam(T))
+
     def test_allowlist_wins(self):
         rules = dict(RULES, allowlist_domains=["lendingfuture-compass.org"])
         self.assertFalse(classify(SCREENSHOT_SPAM[4], rules).is_spam(T))

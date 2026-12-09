@@ -19,6 +19,8 @@ Environment variables:
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
+import json
 import email
 import imaplib
 import os
@@ -165,7 +167,33 @@ def learn(imap: imaplib.IMAP4, rules: dict, user: str, junk: str) -> None:
           f"{len(learned)} junk domains.")
 
 
-def scan(imap: imaplib.IMAP4, rules: dict, junk: str, days: int, dry: bool, verbose: bool) -> None:
+STATE_FILE = os.environ.get("STATE_FILE", ".spam_state/state.json")
+
+
+def fingerprint(value: str) -> str:
+    """One-way fingerprint so saved state never contains real addresses or message ids."""
+    return hashlib.sha256(value.strip().lower().encode()).hexdigest()[:32]
+
+
+def load_state() -> dict:
+    try:
+        with open(STATE_FILE, encoding="utf-8") as fh:
+            data = json.load(fh)
+        return {"moved": set(data.get("moved", [])), "rescued": set(data.get("rescued", []))}
+    except (OSError, ValueError):
+        return {"moved": set(), "rescued": set()}
+
+
+def save_state(state: dict) -> None:
+    os.makedirs(os.path.dirname(STATE_FILE) or ".", exist_ok=True)
+    moved = sorted(state["moved"])[-20000:]
+    with open(STATE_FILE, "w", encoding="utf-8") as fh:
+        json.dump({"moved": moved, "rescued": sorted(state["rescued"])}, fh)
+
+
+def scan(imap: imaplib.IMAP4, rules: dict, junk: str, days: int, dry: bool, verbose: bool,
+         state: dict | None = None) -> None:
+    state = state if state is not None else {"moved": set(), "rescued": set()}
     threshold = int(rules.get("threshold", 6))
     can_move = "MOVE" in imap.capabilities
     imap.select("INBOX")
@@ -198,13 +226,25 @@ def scan(imap: imaplib.IMAP4, rules: dict, junk: str, days: int, dry: bool, verb
                     continue
                 msg = email.message_from_bytes(item[1], policy=policy.compat32)
                 scanned += 1
+                sender = parse_sender(msg.get("From"))[1]
+                msg_fp = fingerprint(msg.get("Message-ID") or "")
+                sender_fp = fingerprint(sender) if sender else ""
+                # You dragged this email back out of Junk: never move it, or its sender, again.
+                if msg.get("Message-ID") and msg_fp in state["moved"]:
+                    if sender_fp and sender_fp not in state["rescued"]:
+                        state["rescued"].add(sender_fp)
+                        print("  rescued by you: sender will never be moved again")
+                    continue
+                if sender_fp and sender_fp in state["rescued"]:
+                    continue
                 verdict = classify(msg, rules)
                 if not verdict.is_spam(threshold):
                     continue
                 spam_uids.append(m.group(1))
+                if msg.get("Message-ID") and not dry:
+                    state["moved"].add(msg_fp)
                 # Spam sender domains only (never subjects or legit mail), so
                 # the public log shows what was caught without exposing your mail.
-                sender = parse_sender(msg.get("From"))[1]
                 print(f"  junk [{verdict.score:>2}] {sender.rpartition('@')[2] or '?'}")
                 if verbose:
                     print(f"[{verdict.score}] {decode(msg.get('From'))} | {decode(msg.get('Subject'))}")
@@ -238,6 +278,7 @@ def main() -> int:
     deadline = time.monotonic() + loop_minutes * 60
     learned_at = -1e9
     rules = load_rules()
+    state = load_state()
 
     while True:
         try:
@@ -248,7 +289,9 @@ def main() -> int:
                 if time.monotonic() - learned_at > 3600:  # re-learn hourly
                     learn(imap, rules, user, junk)
                     learned_at = time.monotonic()
-                scan(imap, rules, junk, days, dry, verbose)
+                scan(imap, rules, junk, days, dry, verbose, state)
+                if not dry:
+                    save_state(state)
             finally:
                 try:
                     imap.logout()
