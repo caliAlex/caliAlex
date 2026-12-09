@@ -21,6 +21,7 @@ class FakeIMAP:
         "Sent": {b"7": SENT},
     }
     moved: list = []
+    move_targets: list = []
 
     def __init__(self, host):
         self.cur = None
@@ -54,6 +55,7 @@ class FakeIMAP:
             return "OK", out
         if cmd == "MOVE":
             FakeIMAP.moved.append(a[0])
+            FakeIMAP.move_targets.append(a[1])
             return "OK", []
 
 
@@ -82,6 +84,21 @@ class RescueTest(unittest.TestCase):
                 with mock.patch.object(run.imaplib, "IMAP4_SSL", FakeIMAP), mock.patch.dict(os.environ, env):
                     run.main()
                 self.assertEqual(FakeIMAP.moved, [])              # rescued email and sender left alone
+        FakeIMAP.folders = dict(ORIGINAL_FOLDERS)
+
+
+class RestoreTest(unittest.TestCase):
+    def test_moves_only_the_named_domain_out_of_junk(self):
+        real = b'From: "Amazon.com" <return@amazon.com>\r\n\r\nReturn started'
+        spam = b'From: "x" <a@spamdomain.info>\r\n\r\n'
+        FakeIMAP.folders = {"INBOX": {}, "Bulk": {b"1": real, b"2": spam, b"3": real}, "Sent": {}}
+        FakeIMAP.moved, FakeIMAP.move_targets = [], []
+        env = {"IMAP_USER": "me@aol.com", "IMAP_PASSWORD": "abcdefghijklmnop", "DRY_RUN": "0",
+               "RESTORE_DOMAINS": "amazon.com", "LOOKBACK_DAYS": "30"}
+        with mock.patch.object(run.imaplib, "IMAP4_SSL", FakeIMAP), mock.patch.dict(os.environ, env):
+            self.assertEqual(run.main(), 0)
+        self.assertEqual(FakeIMAP.moved, [b"1,3"])
+        self.assertEqual(FakeIMAP.move_targets, ['"INBOX"'])
         FakeIMAP.folders = dict(ORIGINAL_FOLDERS)
 
 

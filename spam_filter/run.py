@@ -260,6 +260,40 @@ def scan(imap: imaplib.IMAP4, rules: dict, junk: str, days: int, dry: bool, verb
     print(f"[{stamp}] Scanned {scanned} inbox emails from the last {days} days; {action} {len(spam_uids)} to '{junk}'.")
 
 
+def restore(imap: imaplib.IMAP4, junk: str, domains: list[str], days: int, dry: bool) -> int:
+    """Move mail from the given sender domains out of Junk and back to the Inbox.
+
+    Only moves messages between folders; never opens anything inside them.
+    Prints counts per domain only.
+    """
+    typ, _ = imap.select(quote(junk), readonly=dry)
+    if typ != "OK":
+        print(f"Could not open the '{junk}' folder.", file=sys.stderr)
+        return 1
+    typ, data = imap.uid("SEARCH", None, "SINCE", imap_date(days))
+    uids = data[0].split() if typ == "OK" and data and data[0] else []
+    wanted = [d.strip().lower() for d in domains if d.strip()]
+    hits: dict[str, list[bytes]] = {d: [] for d in wanted}
+    for i in range(0, len(uids), 300):
+        typ, data = imap.uid("FETCH", b",".join(uids[i:i + 300]), "(UID BODY.PEEK[HEADER.FIELDS (FROM)])")
+        for item in data or []:
+            if not isinstance(item, tuple):
+                continue
+            m = re.search(rb"UID (\d+)", item[0])
+            sender = parse_sender(email.message_from_bytes(item[1], policy=policy.compat32).get("From"))[1].lower()
+            dom = sender.rpartition("@")[2]
+            for d in wanted:
+                if m and dom and _domain_matches(dom, [d]):
+                    hits[d].append(m.group(1))
+    can_move = "MOVE" in imap.capabilities
+    for d, found in hits.items():
+        if not dry:
+            for i in range(0, len(found), 100):
+                move(imap, b",".join(found[i:i + 100]), "INBOX", can_move)
+        print(f"{'Would move' if dry else 'Moved'} {len(found)} email(s) from {d} out of '{junk}' back to the Inbox.")
+    return 0
+
+
 def main() -> int:
     user = (os.environ.get("IMAP_USER") or "").strip()
     password = (os.environ.get("IMAP_PASSWORD") or "").strip()
@@ -273,6 +307,17 @@ def main() -> int:
     days = int(os.environ.get("LOOKBACK_DAYS", "3"))
     dry = os.environ.get("DRY_RUN") == "1"
     verbose = os.environ.get("VERBOSE") == "1"
+    restore_domains = [d for d in (os.environ.get("RESTORE_DOMAINS") or "").split(",") if d.strip()]
+    if restore_domains:
+        imap = imaplib.IMAP4_SSL(host)
+        imap.login(user, password)
+        try:
+            return restore(imap, find_junk_folder(imap), restore_domains, days, dry)
+        finally:
+            try:
+                imap.logout()
+            except Exception:
+                pass
     loop_minutes = float(os.environ.get("LOOP_MINUTES", "0") or 0)
     check_every = float(os.environ.get("CHECK_EVERY", "5") or 5)
     deadline = time.monotonic() + loop_minutes * 60
