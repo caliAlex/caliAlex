@@ -17,6 +17,10 @@ on:
         description: "Keep running and check every 5 minutes for ~5h40m (instead of checking once)"
         type: boolean
         default: false
+      restore_from_junk:
+        description: "Comma-separated sender domains to move OUT of Junk back to the Inbox (e.g. amazon.com). Leave empty for a normal spam check."
+        type: string
+        default: ""
       lookback_days:
         description: "How many days of inbox to scan (use 60+ for a one-time cleanup)"
         type: number
@@ -75,6 +79,7 @@ jobs:
           VERBOSE: "0"
           LOOP_MINUTES: ${{ (github.event_name == 'schedule' || inputs.stay_on) && '340' || '0' }}
           CHECK_EVERY: "5"
+          RESTORE_DOMAINS: ${{ inputs.restore_from_junk }}
           PYTHONUNBUFFERED: "1"  # show each check in the log as it happens
         run: python spam_filter/run.py
       - name: Save memory
