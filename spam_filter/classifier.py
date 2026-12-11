@@ -257,12 +257,22 @@ def classify(msg: Message, rules: dict) -> Verdict:
     # 3. Display name has nothing in common with the domain at all
     #    ("Debt Relief Services" <...@wiselivingspace.com>).
     name_words = set(_WORD_RE.findall(name_l))
-    if name_words and domain and not any(w in domain_flat or w in local_flat for w in name_words):
+    # Generic words ("care", "team", "services") don't prove a name belongs to a domain:
+    # "Direct Meds Care" <...@bodycarebalances.com> is not a match just because of "care".
+    generic = set(rules.get("generic_name_words", [])) | {"your", "with", "from", "the", "news", "info", "mail"}
+    distinctive = {w for w in name_words if w not in generic} or name_words
+    unrelated = bool(distinctive) and bool(domain) and not any(
+        w in domain_flat or w in local_flat for w in distinctive
+    )
+    if unrelated:
         v.add(2, "display name unrelated to sender domain")
 
-    unrelated = bool(name_words) and bool(domain) and not any(
-        w in domain_flat or w in local_flat for w in name_words
-    )
+    # Code-like sender name with no real words ("[5G]", "#1", "!!!").
+    stripped = name.strip()
+    if stripped and not re.search(r"[A-Za-z]{3,}", stripped) and stripped.lower() not in local_flat:
+        v.add(3, "sender name has no real words")
+        unrelated = True
+
     if unrelated:
         # 3b. Alarm-style sender names from an unrelated domain
         #     ("Credit Card Alert", "Payment Declined", "Expiration Alert").

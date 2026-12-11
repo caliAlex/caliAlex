@@ -21,7 +21,10 @@
     "borealisraoul.com",
     "newarkusia.com",
     "producttrendon.com",
-    "memphislinseed.co.uk"
+    "memphislinseed.co.uk",
+    "bodycarebalances.com",
+    "roofoutdoororigins.com",
+    "dtbemail.com"
   ],
   "blocklist_domain_contains": [
     "actionspeakslouderthanwords",
@@ -138,7 +141,8 @@
     "metlife",
     "prudential",
     "new york life",
-    "northwestern mutual"
+    "northwestern mutual",
+    "fortiva"
   ],
   "suspicious_tlds": [
     "org",
@@ -310,7 +314,20 @@
     "loan options",
     "matched with lenders",
     "see my options",
-    "lenders in real time"
+    "lenders in real time",
+    "home internet",
+    "cancel cable",
+    "5g home",
+    "paid promotion",
+    "paid advertisement",
+    "claim $",
+    "you're refunded",
+    "licensed provider",
+    "compounded",
+    "no insurance",
+    "weight-related",
+    "visit savingstown",
+    "cashback rewards"
   ],
   "trusted_isp_domains": [
     "comcast.net",
@@ -388,6 +405,18 @@
     "coverage",
     "quotes",
     "advisor",
-    "specialist"
+    "specialist",
+    "care",
+    "group",
+    "official",
+    "online",
+    "direct",
+    "global",
+    "national",
+    "american",
+    "usa",
+    "club",
+    "hub",
+    "network"
   ]
 }
