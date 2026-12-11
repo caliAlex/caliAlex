@@ -133,6 +133,15 @@ SCREENSHOT_SPAM_9 = [
        "C\u029c\u1d07\u1d04\u1d0b \u028f\u1d0f\u1d1c\u0280 \u1d0f\u1d18\u1d1b\u026a\u1d0f\u0274\ua731", "<img src='x'>"),
 ]
 
+# Round 10.
+SCREENSHOT_SPAM_10 = [
+    mk('"Direct Meds Care" <sportsman@bodycarebalances.com>', "GLP-1 that works, even in winter",
+       "GLP-1 medications. A licensed provider decides. $150 off your first order. See if you qualify. P.S. This is a paid promotion."),
+    mk('"FORTIVA CASHBACK REWARDS." <Roof@roofoutdoororigins.com>', "Upgrade Your Wallet: FORTIVA_MASTERCARD",
+       "<img src='x'>"),
+    mk('"[5G]" <sandgro@dtbemail.com>', "Cancel cable: Try 5G Home Internet", "<img src='x'>"),
+]
+
 LEGIT = [
     mk('"Mom" <mom.smith@aol.com>', "Dinner Sunday?", "Are you coming over Sunday?"),
     mk('"Chase Miller" <chase.miller@gmail.com>', "Game night", "Bring the controller."),
@@ -158,6 +167,9 @@ LEGIT = [
     mk('"Ticketmaster" <customer_support@email.ticketmaster.com>', "Your tickets", "Order confirmed."),
     mk('"Jos\u00e9 Pe\u00f1a" <jose.pena@gmail.com>', "Caf\u00e9 ma\u00f1ana?", "Nos vemos a las 10."),
     mk('"Zo\u00eb M\u00fcller" <zoe@web.de>', "\u00dcber das Treffen", "Bis bald."),
+    mk('"Kaiser Care Team" <careteam@kp.org>', "Your visit summary", "See your after-visit summary."),
+    mk('"Mom" <mama1960@aol.com>', "Call me", "When you get a sec."),
+    mk('"AT&T" <att@info.att-mail.com>', "Your bill is ready", "View your bill."),
     # Trademark symbols and ligatures are normal typography, not disguised letters.
     mk('"Best Buy" <BestBuyInfo@emailinfo.bestbuy.com>', "Your Apple AirPods\u2122 Pro order has shipped",
        "Your \ufb01nal receipt for Kindle\u00ae Paperwhite."),
@@ -178,7 +190,7 @@ class ScreenshotSpam(unittest.TestCase):
 
     def test_round2_caught_without_blocklist(self):
         rules = dict(RULES, blocklist_domains=[], blocklist_domain_contains=[])
-        for msg in SCREENSHOT_SPAM_2 + SCREENSHOT_SPAM_3 + SCREENSHOT_SPAM_4 + SCREENSHOT_SPAM_5 + SCREENSHOT_SPAM_6 + SCREENSHOT_SPAM_7 + SCREENSHOT_SPAM_8 + SCREENSHOT_SPAM_9:
+        for msg in SCREENSHOT_SPAM_2 + SCREENSHOT_SPAM_3 + SCREENSHOT_SPAM_4 + SCREENSHOT_SPAM_5 + SCREENSHOT_SPAM_6 + SCREENSHOT_SPAM_7 + SCREENSHOT_SPAM_8 + SCREENSHOT_SPAM_9 + SCREENSHOT_SPAM_10:
             v = classify(msg, rules)
             self.assertTrue(v.is_spam(T), f"missed {msg['From']}: {v.score} {v.reasons}")
 

@@ -83,7 +83,7 @@ class RescueTest(unittest.TestCase):
                 FakeIMAP.moved = []
                 with mock.patch.object(run.imaplib, "IMAP4_SSL", FakeIMAP), mock.patch.dict(os.environ, env):
                     run.main()
-                self.assertEqual(FakeIMAP.moved, [])              # rescued email and sender left alone
+                self.assertEqual(FakeIMAP.moved, [])              # rescued email left alone; sender's 2nd email (score 13) now 5
         FakeIMAP.folders = dict(ORIGINAL_FOLDERS)
 
 

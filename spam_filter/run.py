@@ -233,11 +233,13 @@ def scan(imap: imaplib.IMAP4, rules: dict, junk: str, days: int, dry: bool, verb
                 if msg.get("Message-ID") and msg_fp in state["moved"]:
                     if sender_fp and sender_fp not in state["rescued"]:
                         state["rescued"].add(sender_fp)
-                        print("  rescued by you: sender will never be moved again")
-                    continue
-                if sender_fp and sender_fp in state["rescued"]:
+                        print("  rescued by you: that email stays put; sender gets a strong credit")
                     continue
                 verdict = classify(msg, rules)
+                # A sender you rescued before gets a strong credit, not immunity: enough to protect
+                # real mail (Amazon scored 6-7), not enough to wave through blatant spam (13+).
+                if sender_fp and sender_fp in state["rescued"]:
+                    verdict.add(-8, "you rescued mail from this sender before")
                 if not verdict.is_spam(threshold):
                     continue
                 spam_uids.append(m.group(1))
