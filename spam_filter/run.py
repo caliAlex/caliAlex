@@ -229,8 +229,11 @@ def scan(imap: imaplib.IMAP4, rules: dict, junk: str, days: int, dry: bool, verb
                 sender = parse_sender(msg.get("From"))[1]
                 msg_fp = fingerprint(msg.get("Message-ID") or "")
                 sender_fp = fingerprint(sender) if sender else ""
-                # You dragged this email back out of Junk: never move it, or its sender, again.
-                if msg.get("Message-ID") and msg_fp in state["moved"]:
+                # Domains on the blocklist (added because you flagged them) override any rescue.
+                dom = sender.rpartition("@")[2].lower()
+                blocked = bool(dom) and _domain_matches(dom, rules.get("blocklist_domains", []))
+                # You dragged this email back out of Junk: leave that email where it is.
+                if msg.get("Message-ID") and msg_fp in state["moved"] and not blocked:
                     if sender_fp and sender_fp not in state["rescued"]:
                         state["rescued"].add(sender_fp)
                         print("  rescued by you: that email stays put; sender gets a strong credit")
@@ -238,7 +241,7 @@ def scan(imap: imaplib.IMAP4, rules: dict, junk: str, days: int, dry: bool, verb
                 verdict = classify(msg, rules)
                 # A sender you rescued before gets a strong credit, not immunity: enough to protect
                 # real mail (Amazon scored 6-7), not enough to wave through blatant spam (13+).
-                if sender_fp and sender_fp in state["rescued"]:
+                if sender_fp and sender_fp in state["rescued"] and not blocked:
                     verdict.add(-8, "you rescued mail from this sender before")
                 if not verdict.is_spam(threshold):
                     continue

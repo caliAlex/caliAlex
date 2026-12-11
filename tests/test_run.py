@@ -1,4 +1,5 @@
 """End-to-end test of the runner against a fake mailbox (no network)."""
+import json
 import os
 import unittest
 from unittest import mock
@@ -99,6 +100,25 @@ class RestoreTest(unittest.TestCase):
             self.assertEqual(run.main(), 0)
         self.assertEqual(FakeIMAP.moved, [b"1,3"])
         self.assertEqual(FakeIMAP.move_targets, ['"INBOX"'])
+        FakeIMAP.folders = dict(ORIGINAL_FOLDERS)
+
+
+class BlocklistBeatsRescueTest(unittest.TestCase):
+    def test_blocklisted_domain_is_moved_even_after_a_rescue(self):
+        import tempfile
+        spam = b'From: "FORTIVA" <Roof@roofoutdoororigins.com>\r\nMessage-ID: <f1@x>\r\nSubject: hi\r\n\r\nhello'
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "state.json")
+            with open(path, "w") as fh:
+                json.dump({"moved": [run.fingerprint("<f1@x>")],
+                           "rescued": [run.fingerprint("roof@roofoutdoororigins.com")]}, fh)
+            env = {"IMAP_USER": "me@aol.com", "IMAP_PASSWORD": "abcdefghijklmnop", "DRY_RUN": "0"}
+            FakeIMAP.folders = {"INBOX": {b"8": spam}, "Bulk": {}, "Sent": {}}
+            FakeIMAP.moved, FakeIMAP.move_targets = [], []
+            with mock.patch.object(run, "STATE_FILE", path), \
+                    mock.patch.object(run.imaplib, "IMAP4_SSL", FakeIMAP), mock.patch.dict(os.environ, env):
+                run.main()
+        self.assertEqual(FakeIMAP.moved, [b"8"])
         FakeIMAP.folders = dict(ORIGINAL_FOLDERS)
 
 
