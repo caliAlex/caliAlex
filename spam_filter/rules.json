@@ -24,7 +24,8 @@
     "memphislinseed.co.uk",
     "bodycarebalances.com",
     "roofoutdoororigins.com",
-    "dtbemail.com"
+    "dtbemail.com",
+    "petrifiedmotion.com"
   ],
   "blocklist_domain_contains": [
     "actionspeakslouderthanwords",
@@ -327,7 +328,15 @@
     "no insurance",
     "weight-related",
     "visit savingstown",
-    "cashback rewards"
+    "cashback rewards",
+    "breakthrough",
+    "memory loss",
+    "brain fog",
+    "cognitive",
+    "dementia",
+    "alzheimer",
+    "memory supplement",
+    "neurologist"
   ],
   "trusted_isp_domains": [
     "comcast.net",

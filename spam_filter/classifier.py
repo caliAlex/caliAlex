@@ -344,7 +344,10 @@ def classify(msg: Message, rules: dict) -> Verdict:
         v.add(2, "trademark symbol in sender name")
     if re.fullmatch(r"[a-z]{14,}", name.strip()):
         v.add(2, "mashed-together lowercase sender name")
-    if re.fullmatch(r"(?:[A-Z][a-z]{3,}){2}", raw_addr.partition("@")[0]):
+    mailbox = raw_addr.partition("@")[0]
+    if re.fullmatch(r"(?:[A-Z][a-z]*){3,}", mailbox) and len(re.findall(r"[A-Z][a-z]{2,}", mailbox)) >= 3 and len(mailbox) >= 14:
+        v.add(3, "mailbox is several names mashed together")
+    elif re.fullmatch(r"(?:[A-Z][a-z]{3,}){2}", mailbox):
         v.add(1, "made-up 'WordWord' mailbox name")
     if msg.get("List-Unsubscribe") and unrelated:
         v.add(2, "mass mailing from a sender whose name doesn't match its domain")
