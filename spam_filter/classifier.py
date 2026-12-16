@@ -260,16 +260,24 @@ def classify(msg: Message, rules: dict) -> Verdict:
     # Generic words ("care", "team", "services") don't prove a name belongs to a domain:
     # "Direct Meds Care" <...@bodycarebalances.com> is not a match just because of "care".
     generic = set(rules.get("generic_name_words", [])) | {"your", "with", "from", "the", "news", "info", "mail"}
-    distinctive = {w for w in name_words if w not in generic} or name_words
-    unrelated = bool(distinctive) and bool(domain) and not any(
-        w in domain_flat or w in local_flat for w in distinctive
-    )
+    distinctive = {w for w in name_words if w not in generic}
+    if distinctive:
+        unrelated = bool(domain) and not any(w in domain_flat or w in local_flat for w in distinctive) \
+            and not any(w in local_flat for w in name_words)
+    else:
+        # Name made only of generic words ("Home Insurance Quotes"): one shared word with the
+        # domain ("home" in homerenovationmaintenance.info) proves nothing. It only counts as
+        # a match if the mailbox uses the name ("Customer Support" <support@...>) or the
+        # domain contains every word of it.
+        unrelated = bool(name_words) and bool(domain) and not (
+            any(w in local_flat for w in name_words) or all(w in domain_flat for w in name_words)
+        )
     if unrelated:
         v.add(2, "display name unrelated to sender domain")
 
     # Code-like sender name with no real words ("[5G]", "#1", "!!!").
     stripped = name.strip()
-    if stripped and not re.search(r"[A-Za-z]{3,}", stripped) and stripped.lower() not in local_flat:
+    if stripped and len(re.findall(r"[A-Za-z]", stripped)) < 2 and stripped.lower() not in local_flat:
         v.add(3, "sender name has no real words")
         unrelated = True
 
