@@ -148,6 +148,12 @@ SCREENSHOT_SPAM_11 = [
        "\U0001F489 The breakthrough found addressing memory loss", "<img src='x'>"),
 ]
 
+# Round 12: generic name sharing one word with the domain.
+SCREENSHOT_SPAM_12 = [
+    mk('"Home Insurance Quotes" <Hello@homerenovationmaintenance.info>', "Save Money on Home Insurance - Compare Quotes",
+       "It's 2026, are you paying too much for your home insurance? Compare insurance rates. Enter ZIP Code."),
+]
+
 LEGIT = [
     mk('"Mom" <mom.smith@aol.com>', "Dinner Sunday?", "Are you coming over Sunday?"),
     mk('"Chase Miller" <chase.miller@gmail.com>', "Game night", "Bring the controller."),
@@ -177,6 +183,9 @@ LEGIT = [
     mk('"Mom" <mama1960@aol.com>', "Call me", "When you get a sec."),
     mk('"AT&T" <att@info.att-mail.com>', "Your bill is ready", "View your bill."),
     mk('"Mary Ann Smith" <MaryAnnSmith@gmail.com>', "Lunch?", "Free Thursday?"),
+    mk('"Customer Support" <support@ticketmaster.com>', "Your ticket question", "We replied to your request."),
+    mk('"Home Depot" <HomeDepot@order.homedepot.com>', "Your order is ready", "Pick up today."),
+    mk('"Credit Karma" <noreply@mail.creditkarma.com>', "Your score changed", "See what changed."),
     mk('"Jake" <JakeMiller@outlook.com>', "Game night", "Bring chips."),
     # Trademark symbols and ligatures are normal typography, not disguised letters.
     mk('"Best Buy" <BestBuyInfo@emailinfo.bestbuy.com>', "Your Apple AirPods\u2122 Pro order has shipped",
@@ -198,7 +207,7 @@ class ScreenshotSpam(unittest.TestCase):
 
     def test_round2_caught_without_blocklist(self):
         rules = dict(RULES, blocklist_domains=[], blocklist_domain_contains=[])
-        for msg in SCREENSHOT_SPAM_2 + SCREENSHOT_SPAM_3 + SCREENSHOT_SPAM_4 + SCREENSHOT_SPAM_5 + SCREENSHOT_SPAM_6 + SCREENSHOT_SPAM_7 + SCREENSHOT_SPAM_8 + SCREENSHOT_SPAM_9 + SCREENSHOT_SPAM_10 + SCREENSHOT_SPAM_11:
+        for msg in SCREENSHOT_SPAM_2 + SCREENSHOT_SPAM_3 + SCREENSHOT_SPAM_4 + SCREENSHOT_SPAM_5 + SCREENSHOT_SPAM_6 + SCREENSHOT_SPAM_7 + SCREENSHOT_SPAM_8 + SCREENSHOT_SPAM_9 + SCREENSHOT_SPAM_10 + SCREENSHOT_SPAM_11 + SCREENSHOT_SPAM_12:
             v = classify(msg, rules)
             self.assertTrue(v.is_spam(T), f"missed {msg['From']}: {v.score} {v.reasons}")
 
@@ -241,6 +250,11 @@ class Legit(unittest.TestCase):
     def test_mashed_names_caught_even_from_familiar_domain(self):
         rules = dict(RULES, blocklist_domains=[], _familiar_domains={"petrifiedmotion.com"})
         v = classify(SCREENSHOT_SPAM_11[0], rules)
+        self.assertTrue(v.is_spam(T), f"{v.score} {v.reasons}")
+
+    def test_generic_name_caught_even_from_familiar_domain(self):
+        rules = dict(RULES, blocklist_domains=[], _familiar_domains={"homerenovationmaintenance.info"})
+        v = classify(SCREENSHOT_SPAM_12[0], rules)
         self.assertTrue(v.is_spam(T), f"{v.score} {v.reasons}")
 
     def test_allowlist_wins(self):

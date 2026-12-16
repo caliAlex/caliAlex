@@ -25,7 +25,8 @@
     "bodycarebalances.com",
     "roofoutdoororigins.com",
     "dtbemail.com",
-    "petrifiedmotion.com"
+    "petrifiedmotion.com",
+    "homerenovationmaintenance.info"
   ],
   "blocklist_domain_contains": [
     "actionspeakslouderthanwords",
@@ -336,7 +337,15 @@
     "dementia",
     "alzheimer",
     "memory supplement",
-    "neurologist"
+    "neurologist",
+    "home insurance",
+    "compare quotes",
+    "compare insurance",
+    "paying too much",
+    "enter zip code",
+    "enter your zip",
+    "insurance rates",
+    "save money on"
   ],
   "trusted_isp_domains": [
     "comcast.net",
@@ -426,6 +435,17 @@
     "usa",
     "club",
     "hub",
-    "network"
+    "network",
+    "home",
+    "quote",
+    "money",
+    "finance",
+    "financial",
+    "loans",
+    "credit",
+    "plans",
+    "plan",
+    "news",
+    "alerts"
   ]
 }
