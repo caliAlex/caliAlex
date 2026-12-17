@@ -17,6 +17,10 @@ on:
         description: "Keep running and check every 5 minutes for ~5h40m (instead of checking once)"
         type: boolean
         default: false
+      find_sender_names:
+        description: "Diagnostic: comma-separated words to look for in sender NAMES (prints folder, score, domain only)"
+        type: string
+        default: ""
       restore_from_junk:
         description: "Comma-separated sender domains to move OUT of Junk back to the Inbox (e.g. amazon.com). Leave empty for a normal spam check."
         type: string
@@ -80,6 +84,7 @@ jobs:
           LOOP_MINUTES: ${{ (github.event_name == 'schedule' || inputs.stay_on) && '340' || '0' }}
           CHECK_EVERY: "5"
           RESTORE_DOMAINS: ${{ inputs.restore_from_junk }}
+          FIND_SENDER_NAMES: ${{ inputs.find_sender_names }}
           PYTHONUNBUFFERED: "1"  # show each check in the log as it happens
         run: python spam_filter/run.py
       - name: Save memory

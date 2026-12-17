@@ -299,6 +299,41 @@ def restore(imap: imaplib.IMAP4, junk: str, domains: list[str], days: int, dry: 
     return 0
 
 
+def find_by_name(imap: imaplib.IMAP4, rules: dict, terms: list[str], days: int) -> None:
+    """Diagnostic: where are emails whose sender NAME mentions one of `terms`, and how do they score?
+    Prints folder, score and sender domain only; real (allowlisted) domains are not printed."""
+    typ, data = imap.list()
+    folders = []
+    for raw in data or []:
+        line = raw.decode(errors="replace") if isinstance(raw, bytes) else str(raw)
+        m = re.match(r'\((?P<flags>[^)]*)\) "?[^ ]*"? (?P<name>.+)$', line)
+        if m and "\\noselect" not in m.group("flags").lower():
+            folders.append(m.group("name").strip().strip('"'))
+    terms = [t.strip().lower() for t in terms if t.strip()]
+    for folder in folders:
+        typ, _ = imap.select(quote(folder), readonly=True)
+        if typ != "OK":
+            continue
+        typ, data = imap.uid("SEARCH", None, "SINCE", imap_date(days))
+        uids = data[0].split() if typ == "OK" and data and data[0] else []
+        found = []
+        for i in range(0, len(uids), 200):
+            typ, data = imap.uid("FETCH", b",".join(uids[i:i + 200]), "(BODY.PEEK[HEADER])")
+            for item in data or []:
+                if not isinstance(item, tuple):
+                    continue
+                msg = email.message_from_bytes(item[1], policy=policy.compat32)
+                name, addr, _ = parse_sender(msg.get("From"))
+                if any(t in name.lower() for t in terms):
+                    v = classify(msg, rules)
+                    dom = addr.rpartition("@")[2].lower()
+                    shown = "(official domain, allowlisted)" if v.allowlisted else dom
+                    found.append(f"score {v.score:>3}  {shown}")
+        print(f"[{folder}] {len(uids)} emails in last {days} days; {len(found)} with that sender name")
+        for f in sorted(set(found)):
+            print(f"    {sum(1 for x in found if x == f)}x {f}")
+
+
 def main() -> int:
     user = (os.environ.get("IMAP_USER") or "").strip()
     password = (os.environ.get("IMAP_PASSWORD") or "").strip()
@@ -312,6 +347,20 @@ def main() -> int:
     days = int(os.environ.get("LOOKBACK_DAYS", "3"))
     dry = os.environ.get("DRY_RUN") == "1"
     verbose = os.environ.get("VERBOSE") == "1"
+    find_names = [t for t in (os.environ.get("FIND_SENDER_NAMES") or "").split(",") if t.strip()]
+    if find_names:
+        imap = imaplib.IMAP4_SSL(host)
+        imap.login(user, password)
+        try:
+            rules = load_rules()
+            learn(imap, rules, user, find_junk_folder(imap))
+            find_by_name(imap, rules, find_names, days)
+            return 0
+        finally:
+            try:
+                imap.logout()
+            except Exception:
+                pass
     restore_domains = [d for d in (os.environ.get("RESTORE_DOMAINS") or "").split(",") if d.strip()]
     if restore_domains:
         imap = imaplib.IMAP4_SSL(host)
