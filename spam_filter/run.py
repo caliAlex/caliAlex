@@ -324,12 +324,13 @@ def find_by_name(imap: imaplib.IMAP4, rules: dict, terms: list[str], days: int) 
                     continue
                 msg = email.message_from_bytes(item[1], policy=policy.compat32)
                 name, addr, _ = parse_sender(msg.get("From"))
-                plain = to_plain(name).lower()
+                plain = (to_plain(name) + " | " + to_plain(decode(msg.get("Subject")))).lower()
                 dom = addr.rpartition("@")[2].lower()
                 if any(t in plain or t in plain.replace(" ", "") or (("." in t) and dom.endswith(t)) for t in terms):
                     v = classify(msg, rules)
                     shown = "(official domain, allowlisted)" if v.allowlisted else dom
-                    found.append(f"score {v.score:>3}  {shown}")
+                    where = "name" if any(t in to_plain(name).lower().replace(" ", "") or t in to_plain(name).lower() for t in terms) else "subject only"
+                    found.append(f"score {v.score:>3}  {shown}  (match in {where})")
         print(f"[{folder}] {len(uids)} emails in last {days} days; {len(found)} with that sender name")
         for f in sorted(set(found)):
             print(f"    {sum(1 for x in found if x == f)}x {f}")
