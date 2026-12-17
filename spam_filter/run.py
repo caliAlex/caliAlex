@@ -33,7 +33,7 @@ from email.utils import getaddresses, parseaddr
 if __package__ in (None, ""):
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from spam_filter.classifier import _domain_matches, classify, decode, load_rules, parse_sender, registered_domain  # noqa: E402
+from spam_filter.classifier import _domain_matches, classify, decode, load_rules, parse_sender, registered_domain, to_plain  # noqa: E402
 
 MAX_FETCH_BYTES = 2_000_000
 JUNK_FALLBACKS = ("Bulk", "Spam", "Junk", "Bulk Mail", "Junk E-mail")
@@ -324,9 +324,10 @@ def find_by_name(imap: imaplib.IMAP4, rules: dict, terms: list[str], days: int) 
                     continue
                 msg = email.message_from_bytes(item[1], policy=policy.compat32)
                 name, addr, _ = parse_sender(msg.get("From"))
-                if any(t in name.lower() for t in terms):
+                plain = to_plain(name).lower()
+                dom = addr.rpartition("@")[2].lower()
+                if any(t in plain or t in plain.replace(" ", "") or (("." in t) and dom.endswith(t)) for t in terms):
                     v = classify(msg, rules)
-                    dom = addr.rpartition("@")[2].lower()
                     shown = "(official domain, allowlisted)" if v.allowlisted else dom
                     found.append(f"score {v.score:>3}  {shown}")
         print(f"[{folder}] {len(uids)} emails in last {days} days; {len(found)} with that sender name")
