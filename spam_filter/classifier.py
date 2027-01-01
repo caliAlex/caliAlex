@@ -272,8 +272,21 @@ def classify(msg: Message, rules: dict) -> Verdict:
         unrelated = bool(name_words) and bool(domain) and not (
             any(w in local_flat for w in name_words) or all(w in domain_flat for w in name_words)
         )
+    # A real person's mailbox usually carries their name: "Sarah Lee" <slee@...>,
+    # <sarah.lee@...>, <leesarah@...>. That counts as a match even for short names.
+    person = re.findall(r"[a-z]{2,}", name_l)
+    if unrelated and len(person) >= 2 and local_flat:
+        first, last = person[0], person[-1]
+        if (len(last) >= 3 and last in local_flat) or (len(first) >= 3 and first in local_flat) \
+                or local_flat.startswith(first[0] + last) or local_flat.startswith(first + last[0]):
+            unrelated = False
     if unrelated:
         v.add(2, "display name unrelated to sender domain")
+
+    # A .org address whose sender name has nothing to do with it ("Fitzgerald Stowe" <x@somewhere.org>):
+    # throwaway .org domains are a favorite of spammers. Real nonprofits use their own name.
+    if unrelated and reg.endswith(".org"):
+        v.add(3, "sender name doesn't match its .org address")
 
     # Code-like sender name with no real words ("[5G]", "#1", "!!!").
     stripped = name.strip()

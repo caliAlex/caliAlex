@@ -154,6 +154,11 @@ SCREENSHOT_SPAM_12 = [
        "It's 2026, are you paying too much for your home insurance? Compare insurance rates. Enter ZIP Code."),
 ]
 
+# Round 13: a person's name on a .org address that has nothing to do with it.
+SCREENSHOT_SPAM_13 = [
+    mk('"Fitzgerald Stowe" <info@mintdoorstep.org>', "Quick question", "<img src='x'>"),
+]
+
 LEGIT = [
     mk('"Mom" <mom.smith@aol.com>', "Dinner Sunday?", "Are you coming over Sunday?"),
     mk('"Chase Miller" <chase.miller@gmail.com>', "Game night", "Bring the controller."),
@@ -184,6 +189,8 @@ LEGIT = [
     mk('"AT&T" <att@info.att-mail.com>', "Your bill is ready", "View your bill."),
     mk('"Mary Ann Smith" <MaryAnnSmith@gmail.com>', "Lunch?", "Free Thursday?"),
     mk('"Customer Support" <support@ticketmaster.com>', "Your ticket question", "We replied to your request."),
+    mk('"Sarah Lee" <slee@sacfoodbank.org>', "Volunteer shift", "See you Saturday."),
+    mk('"Sacramento Food Bank" <news@sacramentofoodbank.org>', "December update", "Thank you for your support."),
     mk('"Home Depot" <HomeDepot@order.homedepot.com>', "Your order is ready", "Pick up today."),
     mk('"Credit Karma" <noreply@mail.creditkarma.com>', "Your score changed", "See what changed."),
     mk('"Jake" <JakeMiller@outlook.com>', "Game night", "Bring chips."),
@@ -207,7 +214,7 @@ class ScreenshotSpam(unittest.TestCase):
 
     def test_round2_caught_without_blocklist(self):
         rules = dict(RULES, blocklist_domains=[], blocklist_domain_contains=[])
-        for msg in SCREENSHOT_SPAM_2 + SCREENSHOT_SPAM_3 + SCREENSHOT_SPAM_4 + SCREENSHOT_SPAM_5 + SCREENSHOT_SPAM_6 + SCREENSHOT_SPAM_7 + SCREENSHOT_SPAM_8 + SCREENSHOT_SPAM_9 + SCREENSHOT_SPAM_10 + SCREENSHOT_SPAM_11 + SCREENSHOT_SPAM_12:
+        for msg in SCREENSHOT_SPAM_2 + SCREENSHOT_SPAM_3 + SCREENSHOT_SPAM_4 + SCREENSHOT_SPAM_5 + SCREENSHOT_SPAM_6 + SCREENSHOT_SPAM_7 + SCREENSHOT_SPAM_8 + SCREENSHOT_SPAM_9 + SCREENSHOT_SPAM_10 + SCREENSHOT_SPAM_11 + SCREENSHOT_SPAM_12 + SCREENSHOT_SPAM_13:
             v = classify(msg, rules)
             self.assertTrue(v.is_spam(T), f"missed {msg['From']}: {v.score} {v.reasons}")
 
@@ -255,6 +262,11 @@ class Legit(unittest.TestCase):
     def test_generic_name_caught_even_from_familiar_domain(self):
         rules = dict(RULES, blocklist_domains=[], _familiar_domains={"homerenovationmaintenance.info"})
         v = classify(SCREENSHOT_SPAM_12[0], rules)
+        self.assertTrue(v.is_spam(T), f"{v.score} {v.reasons}")
+
+    def test_unrelated_dot_org_caught_even_when_familiar(self):
+        rules = dict(RULES, blocklist_domains=[], _familiar_domains={"mintdoorstep.org"})
+        v = classify(SCREENSHOT_SPAM_13[0], rules)
         self.assertTrue(v.is_spam(T), f"{v.score} {v.reasons}")
 
     def test_allowlist_wins(self):

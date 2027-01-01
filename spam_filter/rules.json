@@ -64,7 +64,21 @@
     "wbtguns.com",
     "getchowlyemail.com",
     "twilio.com",
-    "amazon.com"
+    "amazon.com",
+    "wikimedia.org",
+    "redcross.org",
+    "npr.org",
+    "pbs.org",
+    "aarp.org",
+    "stjude.org",
+    "goodwill.org",
+    "ymca.org",
+    "habitat.org",
+    "nature.org",
+    "worldwildlife.org",
+    "salvationarmyusa.org",
+    "mozilla.org",
+    "wikipedia.org"
   ],
   "allowlist_senders": [],
   "brands": [
